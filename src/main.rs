@@ -1,14 +1,13 @@
 use adw::{gdk, gio, glib, gtk, gtk::cairo, prelude::*};
 
+const APP_ID: &str = "page.codeberg._0ffgreed.entropiks";
 const GRAIN: i32 = 1;
 
 fn main() -> glib::ExitCode {
     // Select native Wayland before GTK opens the display.
     gdk::set_allowed_backends("wayland");
 
-    let app = adw::Application::builder()
-        .application_id("page.codeberg.0ffgreed.entropiks")
-        .build();
+    let app = adw::Application::builder().application_id(APP_ID).build();
 
     app.connect_activate(activate);
     app.run()
@@ -118,6 +117,11 @@ fn fill_noise(data: &mut [u8], state: &mut u64) {
             *pixel = [gray; 4];
         }
     }
+}
+
+#[test]
+fn application_id_is_valid() {
+    assert!(gio::Application::id_is_valid(APP_ID));
 }
 
 #[test]
