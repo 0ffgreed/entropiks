@@ -34,12 +34,14 @@ fn activate(app: &adw::Application) {
         .fullscreened(true)
         .build();
 
-    // Keep the header in sync even if the compositor changes fullscreen state.
-    window
-        .bind_property("fullscreened", &view, "reveal-top-bars")
-        .invert_boolean()
-        .sync_create()
-        .build();
+    // Follow fullscreen changes from both F11 and the compositor.
+    let sync_fullscreen = move |window: &adw::ApplicationWindow| {
+        let fullscreen = window.is_fullscreen();
+        view.set_reveal_top_bars(!fullscreen);
+        window.set_cursor_from_name(fullscreen.then_some("none"));
+    };
+    sync_fullscreen(&window);
+    window.connect_fullscreened_notify(sync_fullscreen);
 
     let toggle = gio::ActionEntry::builder("toggle-fullscreen")
         .activate(|window: &adw::ApplicationWindow, _, _| {
