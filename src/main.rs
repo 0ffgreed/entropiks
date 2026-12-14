@@ -21,6 +21,7 @@ fn activate(app: &adw::Application) {
     }
 
     let view = adw::ToolbarView::new();
+    view.set_extend_content_to_top_edge(true);
     view.add_top_bar(&adw::HeaderBar::new());
     view.set_content(Some(&noise_canvas()));
 
