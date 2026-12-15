@@ -10,13 +10,14 @@
   <summary>Show animated noise in fullscreen</summary>
   <description>
     <p>
-      Fill your screen with moving black-and-white static on Wayland.
-      Press F11 to switch between fullscreen and windowed mode, or Esc to close.
+      Launch Entropiks once to start a screensaver in the background and
+      request automatic startup at GNOME login. After a minute of inactivity,
+      moving black-and-white static fills your screen. Move the pointer or
+      press a key to dismiss it.
     </p>
     <p>
-      On GNOME, you can also run Entropiks as a screensaver. It appears after
-      a period of inactivity and disappears when you move the pointer or press
-      a key. GNOME still handles screen locking and authentication.
+      Right-click the app icon to preview the screensaver or disable automatic
+      startup. GNOME still handles screen locking and authentication.
     </p>
   </description>
   <launchable type="desktop-id">page.codeberg._0ffgreed.entropiks.desktop</launchable>

@@ -26,8 +26,25 @@ flatpak install --user target/entropiks.flatpak
 flatpak run page.codeberg._0ffgreed.entropiks
 ```
 
-The app launcher opens the fullscreen window. For screensaver mode, replace
-`cargo run --` below with `flatpak run page.codeberg._0ffgreed.entropiks`.
+**Launch Entropiks once after installing it.** Allow background activity if
+GNOME asks. The app starts without a window and asks the desktop's Background
+portal to start it again at login. No separate service or manual autostart
+entry is needed. Flatpak installation itself cannot run the app.
+
+The screensaver opens after **60 seconds** of inactivity and closes on input.
+Right-click the app icon for **Preview Screensaver** or **Stop and Disable at
+Login**. Launch the app normally to enable it again.
+
+To use a different delay now and at login, quit the current listener first:
+
+```sh
+flatpak run page.codeberg._0ffgreed.entropiks --quit
+flatpak run page.codeberg._0ffgreed.entropiks --timeout 90
+```
+
+`--quit` stops just the current session. `--disable-autostart` also removes
+login startup. `--preview` opens the fullscreen window immediately without
+changing login startup.
 
 After changing `Cargo.lock`, regenerate the offline build sources with
 [flatpak-cargo-generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo):
@@ -54,17 +71,21 @@ with `flatpak remote-delete --user entropiks-local` before cleaning `target/`.
 
 ## Screensaver mode
 
-Try a short timeout without installing anything:
+To test a ten-second timeout without changing login startup, first quit any
+running listener, then run one of:
 
 ```sh
+flatpak run page.codeberg._0ffgreed.entropiks --background --timeout 10
+# Or from source:
 cargo run -- --background --timeout 10
 ```
 
 Leave the keyboard and pointer alone for ten seconds. Entropiks opens fullscreen
 and closes on the next input. It stays running without a window between idle
-periods. A normal launch still opens a manually controlled window.
+periods. Use `--preview` in the Flatpak or `cargo run` from source for a
+manually controlled window.
 
-`--timeout` is in seconds and defaults to 300. Choose a delay shorter than
+Explicit `--background` mode defaults to 300 seconds. Choose a delay shorter than
 GNOME's **Blank Screen** timeout. Entropiks leaves blanking, locking and
 authentication to GNOME. It is not a screen lock.
 
@@ -82,10 +103,11 @@ check. It doesn't override OBS's request to keep GNOME itself awake.
 Detection is best effort: a player that neither inhibits idle nor identifies a
 video by MIME type or filename may go undetected.
 
-Run `cargo run -- --quit` from another terminal to stop the listener. Only one
-instance runs per session; quit it before starting with a different timeout.
+Stop the test from another terminal with
+`flatpak run page.codeberg._0ffgreed.entropiks --quit` or `cargo run -- --quit`.
+Only one instance runs per session.
 
-## Start at GNOME login
+## Start a native build at GNOME login
 
 From the project directory, install the binary and the per-user XDG autostart
 entry. Use an absolute executable path so GNOME doesn't need Cargo on its PATH.
@@ -98,9 +120,6 @@ sh -c 'desktop-file-install --dir="${XDG_CONFIG_HOME:-$HOME/.config}/autostart" 
   data/page.codeberg._0ffgreed.entropiks.desktop'
 ```
 
-For the Flatpak, skip the native build and install steps above. Use the same
-`desktop-file-install` command with
-`--set-value="flatpak run page.codeberg._0ffgreed.entropiks --background --timeout 60"`.
 
 This starts the listener at the next login with a one-minute delay. Change `60`
 to adjust it. To disable autostart, remove the entry:
@@ -109,8 +128,7 @@ to adjust it. To disable autostart, remove the entry:
 sh -c 'rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/page.codeberg._0ffgreed.entropiks.desktop"'
 ```
 
-Stop the current listener with `"$HOME/.local/bin/entropiks" --quit` or, for the
-Flatpak, `flatpak run page.codeberg._0ffgreed.entropiks --quit`.
+Stop the current native listener with `"$HOME/.local/bin/entropiks" --quit`.
 
 ## License
 
