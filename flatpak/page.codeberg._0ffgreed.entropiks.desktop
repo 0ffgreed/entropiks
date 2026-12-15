@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Entropiks
+Comment=Show animated noise in fullscreen
+Exec=entropiks
+Icon=page.codeberg._0ffgreed.entropiks
+Categories=Utility;
+Keywords=Screensaver;Static;Noise;

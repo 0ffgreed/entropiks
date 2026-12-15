@@ -2,6 +2,7 @@
 name = "entropiks"
 version = "0.1.0"
 edition = "2024"
+license = "GPL-3.0-only"
 
 [dependencies]
 adw = { package = "libadwaita", version = "0.9", features = ["v1_4"] }

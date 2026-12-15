@@ -1,0 +1,45 @@
+app-id: page.codeberg._0ffgreed.entropiks
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+default-branch: stable
+command: entropiks
+finish-args:
+  - --socket=wayland
+  - --device=dri
+  # Background mode monitors idle time, the lock screen, inhibitors and playback.
+  - --talk-name=org.gnome.Mutter.IdleMonitor
+  - --talk-name=org.gnome.ScreenSaver
+  - --talk-name=org.gnome.SessionManager
+  - --talk-name=org.mpris.MediaPlayer2.*
+
+modules:
+  - name: entropiks
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/entropiks/cargo
+    build-commands:
+      - cargo build --release --frozen
+      - install -Dm755 target/release/entropiks /app/bin/entropiks
+      - install -Dm644 LICENSE -t /app/share/licenses/$FLATPAK_ID
+      - install -Dm644 flatpak/$FLATPAK_ID.desktop -t /app/share/applications
+      - install -Dm644 flatpak/$FLATPAK_ID.svg -t /app/share/icons/hicolor/scalable/apps
+      - install -Dm644 flatpak/$FLATPAK_ID.metainfo.xml -t /app/share/metainfo
+    sources:
+      - type: file
+        path: Cargo.toml
+      - type: file
+        path: Cargo.lock
+      - type: file
+        path: LICENSE
+      - type: dir
+        path: src
+        dest: src
+      - type: dir
+        path: flatpak
+        dest: flatpak
+      - flatpak/cargo-sources.json

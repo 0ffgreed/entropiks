@@ -3,6 +3,55 @@
 Fullscreen animated noise for GNOME on Wayland. Run `cargo run` to open it
 immediately. `F11` toggles fullscreen and `Esc` closes the window.
 
+## Flatpak
+
+To build a local bundle, configure Flathub and install `flatpak-builder` with
+AppStream Compose. Alternatively, install `org.flatpak.Builder` from Flathub and
+replace `flatpak-builder` below with `flatpak run org.flatpak.Builder`.
+
+From the project root, run:
+
+```sh
+flatpak-builder --force-clean --install-deps-from=flathub \
+  --state-dir=target/flatpak-state --repo=target/flatpak-repo \
+  target/flatpak-build page.codeberg._0ffgreed.entropiks.yml
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+  target/flatpak-repo target/entropiks.flatpak page.codeberg._0ffgreed.entropiks stable
+```
+
+Install the bundle and launch Entropiks:
+
+```sh
+flatpak install --user target/entropiks.flatpak
+flatpak run page.codeberg._0ffgreed.entropiks
+```
+
+The app launcher opens the fullscreen window. For screensaver mode, replace
+`cargo run --` below with `flatpak run page.codeberg._0ffgreed.entropiks`.
+
+After changing `Cargo.lock`, regenerate the offline build sources with
+[flatpak-cargo-generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo):
+
+```sh
+flatpak-cargo-generator.py Cargo.lock -o flatpak/cargo-sources.json
+```
+
+### “Unknown License” in GNOME Software
+
+GNOME Software 51.1 skips the license when previewing a standalone `.flatpak`.
+It recognizes `GPL-3.0-only` after installation. To see the license **before**
+installing, register the local repository created by the build above, then
+reopen the file in Software:
+
+```sh
+flatpak remote-add --user --no-gpg-verify --no-use-for-deps entropiks-local target/flatpak-repo
+flatpak update --user --appstream entropiks-local
+```
+
+Use `--no-gpg-verify` only for your own unsigned local build. Software now
+shows the repository entry. If you only needed a preview, remove the remote
+with `flatpak remote-delete --user entropiks-local` before cleaning `target/`.
+
 ## Screensaver mode
 
 Try a short timeout without installing anything:
@@ -44,15 +93,26 @@ entry. Use an absolute executable path so GNOME doesn't need Cargo on its PATH.
 ```sh
 cargo build --locked --release
 install -Dm755 target/release/entropiks "$HOME/.local/bin/entropiks"
-desktop-file-install --dir="${XDG_CONFIG_HOME:-$HOME/.config}/autostart" \
+sh -c 'desktop-file-install --dir="${XDG_CONFIG_HOME:-$HOME/.config}/autostart" \
   --set-key=Exec --set-value="\"$HOME/.local/bin/entropiks\" --background --timeout 60" \
-  data/page.codeberg._0ffgreed.entropiks.desktop
+  data/page.codeberg._0ffgreed.entropiks.desktop'
 ```
+
+For the Flatpak, skip the native build and install steps above. Use the same
+`desktop-file-install` command with
+`--set-value="flatpak run page.codeberg._0ffgreed.entropiks --background --timeout 60"`.
 
 This starts the listener at the next login with a one-minute delay. Change `60`
-to adjust it. To disable autostart and stop the current instance:
+to adjust it. To disable autostart, remove the entry:
 
 ```sh
-rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/page.codeberg._0ffgreed.entropiks.desktop"
-"$HOME/.local/bin/entropiks" --quit
+sh -c 'rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/page.codeberg._0ffgreed.entropiks.desktop"'
 ```
+
+Stop the current listener with `"$HOME/.local/bin/entropiks" --quit` or, for the
+Flatpak, `flatpak run page.codeberg._0ffgreed.entropiks --quit`.
+
+## License
+
+Entropiks is licensed under the [GNU General Public License, version 3 only](LICENSE)
+(`GPL-3.0-only`).
