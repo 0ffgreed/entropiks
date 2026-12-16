@@ -8,6 +8,7 @@ default-branch: stable
 command: entropiks
 finish-args:
   - --socket=wayland
+  - --socket=fallback-x11
   - --device=dri
   # Background mode monitors idle time, the lock screen, inhibitors and playback.
   - --talk-name=org.gnome.Mutter.IdleMonitor

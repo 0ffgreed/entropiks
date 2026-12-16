@@ -5,15 +5,12 @@ use std::{cell::OnceCell, error::Error, num::NonZeroU32, ops::ControlFlow};
 
 use autostart::Autostart;
 
-use adw::{gdk, gio, glib, gtk, gtk::cairo, prelude::*};
+use adw::{gio, glib, gtk, gtk::cairo, prelude::*};
 
 const APP_ID: &str = "page.codeberg._0ffgreed.entropiks";
 const GRAIN: i32 = 1;
 
 fn main() -> glib::ExitCode {
-    // Select native Wayland before GTK opens the display.
-    gdk::set_allowed_backends("wayland");
-
     let app = adw::Application::builder()
         .application_id(APP_ID)
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)

@@ -1,6 +1,7 @@
 # Entropiks
 
-Entropiks is a fullscreen animated noise screensaver for GNOME on Wayland.
+Entropiks is a fullscreen animated noise screensaver for GNOME. It works with
+Wayland or X11 and uses Mutter's idle monitor for automatic activation.
 Flatpak is the only supported installation method.
 
 ## Build and install the Flatpak
