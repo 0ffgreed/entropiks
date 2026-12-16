@@ -1,9 +1,9 @@
 # Entropiks
 
-Fullscreen animated noise for GNOME on Wayland. Run `cargo run` to open it
-immediately. `F11` toggles fullscreen and `Esc` closes the window.
+Entropiks is a fullscreen animated noise screensaver for GNOME on Wayland.
+Flatpak is the only supported installation method.
 
-## Flatpak
+## Build and install the Flatpak
 
 To build a local bundle, configure Flathub and install `flatpak-builder` with
 AppStream Compose. Alternatively, install `org.flatpak.Builder` from Flathub and
@@ -72,18 +72,15 @@ with `flatpak remote-delete --user entropiks-local` before cleaning `target/`.
 ## Screensaver mode
 
 To test a ten-second timeout without changing login startup, first quit any
-running listener, then run one of:
+running listener, then run:
 
 ```sh
 flatpak run page.codeberg._0ffgreed.entropiks --background --timeout 10
-# Or from source:
-cargo run -- --background --timeout 10
 ```
 
 Leave the keyboard and pointer alone for ten seconds. Entropiks opens fullscreen
 and closes on the next input. It stays running without a window between idle
-periods. Use `--preview` in the Flatpak or `cargo run` from source for a
-manually controlled window.
+periods. Use `--preview` for a manually controlled window.
 
 Explicit `--background` mode defaults to 300 seconds. Choose a delay shorter than
 GNOME's **Blank Screen** timeout. Entropiks leaves blanking, locking and
@@ -104,31 +101,18 @@ Detection is best effort: a player that neither inhibits idle nor identifies a
 video by MIME type or filename may go undetected.
 
 Stop the test from another terminal with
-`flatpak run page.codeberg._0ffgreed.entropiks --quit` or `cargo run -- --quit`.
+`flatpak run page.codeberg._0ffgreed.entropiks --quit`.
 Only one instance runs per session.
 
-## Start a native build at GNOME login
+## Development
 
-From the project directory, install the binary and the per-user XDG autostart
-entry. Use an absolute executable path so GNOME doesn't need Cargo on its PATH.
+Run `cargo run` from the project root to open the fullscreen preview without
+installing the Flatpak or changing login startup. `F11` toggles fullscreen and
+`Esc` closes the window.
 
-```sh
-cargo build --locked --release
-install -Dm755 target/release/entropiks "$HOME/.local/bin/entropiks"
-sh -c 'desktop-file-install --dir="${XDG_CONFIG_HOME:-$HOME/.config}/autostart" \
-  --set-key=Exec --set-value="\"$HOME/.local/bin/entropiks\" --background --timeout 60" \
-  data/page.codeberg._0ffgreed.entropiks.desktop'
-```
-
-
-This starts the listener at the next login with a one-minute delay. Change `60`
-to adjust it. To disable autostart, remove the entry:
-
-```sh
-sh -c 'rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/page.codeberg._0ffgreed.entropiks.desktop"'
-```
-
-Stop the current native listener with `"$HOME/.local/bin/entropiks" --quit`.
+To test idle detection from source, quit any running listener first, then run
+`cargo run -- --background --timeout 10`. Stop it from another terminal with
+`cargo run -- --quit`.
 
 ## License
 

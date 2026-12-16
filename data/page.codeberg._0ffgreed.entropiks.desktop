@@ -1,6 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Entropiks
-Comment=Show fullscreen noise when the session is idle
-Exec=entropiks --background --timeout 60
-OnlyShowIn=GNOME;
