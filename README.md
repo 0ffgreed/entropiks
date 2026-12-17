@@ -2,7 +2,8 @@
 
 Entropiks is a fullscreen animated noise screensaver for GNOME. It works with
 Wayland or X11 and uses Mutter's idle monitor for automatic activation.
-Flatpak is the only supported installation method.
+Flatpak is the only supported installation method. To build and run from
+source, see [Development](#development).
 
 ## Build and install the Flatpak
 
@@ -107,13 +108,83 @@ Only one instance runs per session.
 
 ## Development
 
-Run `cargo run` from the project root to open the fullscreen preview without
-installing the Flatpak or changing login startup. `F11` toggles fullscreen and
-`Esc` closes the window.
+You can build, test and preview Entropiks with Cargo. You only need the
+[Flatpak build](#build-and-install-the-flatpak) to test packaging and login
+startup.
 
-To test idle detection from source, quit any running listener first, then run
-`cargo run -- --background --timeout 10`. Stop it from another terminal with
-`cargo run -- --quit`.
+### Install the build dependencies
+
+On Linux, install Git, a C compiler, `pkg-config` and the development packages
+for GTK 4 and libadwaita **1.4 or newer**.
+
+**Fedora Silverblue:** Create a Toolbx container once, then enter it for each
+session. Run the Fedora commands and the rest of the guide inside the container.
+
+```sh
+toolbox create entropiks
+toolbox enter entropiks
+```
+
+**Fedora:**
+
+```sh
+sudo dnf install git gcc pkgconf-pkg-config gtk4-devel libadwaita-devel
+```
+
+**Debian 13+ or Ubuntu 24.04+:**
+
+```sh
+sudo apt update
+sudo apt install git curl build-essential pkg-config libgtk-4-dev libadwaita-1-dev
+```
+
+### Set up Rust
+
+Install [rustup](https://rustup.rs/) with the default stable toolchain, which
+includes Cargo and `rustfmt`. The GTK bindings in `Cargo.lock` require Rust
+**1.92 or newer**. If you already use rustup, run `rustup update stable`.
+
+Open a new shell and check that it finds Rust and both libraries:
+
+```sh
+rustc --version
+pkg-config --modversion gtk4 libadwaita-1
+```
+
+The second command prints the GTK version first, then the libadwaita version.
+If a library is missing, check that you installed its development package in
+the same environment where you run Cargo.
+
+### Clone and check the project
+
+```sh
+git clone https://codeberg.org/0ffgreed/entropiks.git
+cd entropiks
+cargo fmt --check
+cargo check
+cargo test
+```
+
+Cargo downloads the Rust dependencies on the first build. These checks do not
+require a graphical session.
+
+### Run from source
+
+From the project root in a graphical session, run `cargo run`. GTK selects
+Wayland or X11 automatically. The preview should open fullscreen. Press `F11`
+to toggle fullscreen and `Esc` to close the window.
+
+To test idle detection, use a GNOME session with Mutter and the session D-Bus.
+Only one instance runs per session, so quit any running listener (including
+the Flatpak) with `cargo run -- --quit` before starting your build:
+
+```sh
+cargo run -- --background --timeout 10
+```
+
+Leave the keyboard and pointer idle for ten seconds, then press a key to
+dismiss the screensaver. Stop the listener from another terminal in the
+project root with `cargo run -- --quit`. Neither mode changes login startup.
 
 ## License
 
