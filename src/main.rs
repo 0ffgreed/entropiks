@@ -1,137 +1,66 @@
 mod autostart;
+mod cli;
 mod screensaver;
 
-use std::{cell::OnceCell, error::Error, num::NonZeroU32, ops::ControlFlow};
-
-use autostart::Autostart;
+use std::{cell::OnceCell, error::Error, ops::ControlFlow};
 
 use adw::{gio, glib, gtk, gtk::cairo, prelude::*};
+use cli::Launch;
 
 const APP_ID: &str = "page.codeberg._0ffgreed.entropiks";
 const GRAIN: i32 = 1;
 
 fn main() -> glib::ExitCode {
-    let app = adw::Application::builder()
-        .application_id(APP_ID)
-        .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
-        .build();
-    let flatpak = std::env::var("FLATPAK_ID").as_deref() == Ok(APP_ID);
-    if flatpak {
-        app.add_main_option(
-            "preview",
-            glib::Char(0),
-            glib::OptionFlags::NONE,
-            glib::OptionArg::None,
-            "Show the fullscreen window without changing login startup",
-            None,
-        );
-        app.add_main_option(
-            "disable-autostart",
-            glib::Char(0),
-            glib::OptionFlags::NONE,
-            glib::OptionArg::None,
-            "Disable startup at login and quit Entropiks",
-            None,
-        );
-    }
-    app.add_main_option(
-        "background",
-        glib::Char(0),
-        glib::OptionFlags::NONE,
-        glib::OptionArg::None,
-        "Show the screensaver when the GNOME session is idle",
-        None,
-    );
-    app.add_main_option(
-        "timeout",
-        glib::Char(0),
-        glib::OptionFlags::NONE,
-        // GLib omits zero-valued integer options, making --timeout 0 look absent.
-        glib::OptionArg::String,
-        if flatpak {
-            "Idle delay in seconds (default: 60, or 300 with --background)"
-        } else {
-            "Idle delay for --background (default: 300 seconds)"
-        },
-        Some("SECONDS"),
-    );
-    app.add_main_option(
-        "quit",
-        glib::Char(0),
-        glib::OptionFlags::NONE,
-        glib::OptionArg::None,
-        "Quit Entropiks, including the background listener",
-        None,
-    );
-
-    app.connect_activate(activate);
-    // Report errors to the invoking terminal even if another instance is running.
-    app.connect_handle_local_options(move |_, options| match handle_options(options, flatpak) {
-        Ok(()) => ControlFlow::Continue(()),
-        Err(message) => {
-            eprintln!("{message}");
-            ControlFlow::Break(glib::ExitCode::FAILURE)
-        }
-    });
-    let background = OnceCell::new();
-    app.connect_command_line(move |app, command| {
-        let options = command.options_dict();
-        if options.contains("quit") {
-            app.quit();
-        } else if let Ok(Some(timeout_ms)) = options.lookup::<u64>("idle-ms") {
-            let Some(bus) = app.dbus_connection() else {
-                eprintln!("Background mode requires a session D-Bus connection");
-                return glib::ExitCode::FAILURE;
-            };
-            background.get_or_init(|| screensaver::start(app, &bus, timeout_ms));
-        } else {
-            app.activate();
-        }
-        glib::ExitCode::SUCCESS
-    });
-    app.run()
+    run().unwrap_or_else(|error| {
+        eprintln!("{error}");
+        glib::ExitCode::FAILURE
+    })
 }
 
-fn handle_options(options: &glib::VariantDict, flatpak: bool) -> Result<(), Box<dyn Error>> {
-    if let Some(change) = prepare_options(options, flatpak)? {
-        // Resolve permission in the launching process before forwarding the
-        // command to a running listener, so a denied request has no side effects.
+fn run() -> Result<glib::ExitCode, Box<dyn Error>> {
+    let (launch, autostart) = cli::parse();
+    if let Some(change) = autostart {
+        // A denied portal request must not affect an already running listener.
         glib::MainContext::default().block_on(change.apply())?;
     }
-    Ok(())
-}
 
-fn prepare_options(
-    options: &glib::VariantDict,
-    flatpak: bool,
-) -> Result<Option<Autostart>, &'static str> {
-    let mut modes = ["background", "quit", "preview", "disable-autostart"]
-        .into_iter()
-        .filter(|mode| options.contains(mode));
-    let mode = modes.next();
-    if modes.next().is_some() {
-        return Err("Choose only one launch mode");
+    let app = adw::Application::builder().application_id(APP_ID).build();
+    let background = OnceCell::new();
+    let listen = gio::ActionEntry::builder("background")
+        .parameter_type(Some(glib::VariantTy::UINT32))
+        .activate(move |app: &adw::Application, _, parameter| {
+            let Some(seconds) = parameter.and_then(|p| p.get::<u32>()).filter(|s| *s > 0) else {
+                return;
+            };
+            if let Some(bus) = app.dbus_connection() {
+                background.get_or_init(|| screensaver::start(app, &bus, u64::from(seconds) * 1000));
+            }
+        })
+        .build();
+    let quit = gio::ActionEntry::builder("quit")
+        .activate(|app: &adw::Application, _, _| app.quit())
+        .build();
+    app.add_action_entries([listen, quit]);
+    app.connect_activate(activate);
+
+    let action = match launch {
+        Launch::Preview => None,
+        Launch::Background(seconds) => Some(("background", Some(seconds.to_variant()))),
+        Launch::Quit => Some(("quit", None)),
+    };
+    if let Some((name, parameter)) = action {
+        app.register(gio::Cancellable::NONE)?;
+        if matches!(launch, Launch::Background(_)) && app.dbus_connection().is_none() {
+            return Err("Background mode requires a session D-Bus connection".into());
+        }
+        // GTK gets no CLI options. Dispatch the action instead of opening a
+        // preview, but let GApplication flush and unregister remote instances.
+        app.connect_handle_local_options(move |app, _| {
+            app.activate_action(name, parameter.as_ref());
+            ControlFlow::Break(glib::ExitCode::SUCCESS)
+        });
     }
-    let enable = flatpak && mode.is_none();
-    if enable || mode == Some("background") {
-        let timeout = options.lookup::<String>("timeout").unwrap_or_default();
-        let seconds = timeout
-            .as_deref()
-            .unwrap_or(if enable { "60" } else { "300" })
-            .parse::<NonZeroU32>()
-            .map_err(|_| "--timeout must be a positive number of seconds")?
-            .get();
-        options.insert("idle-ms", u64::from(seconds) * 1000);
-        return Ok(enable.then_some(Autostart::Enable(seconds)));
-    }
-    if options.contains("timeout") {
-        return Err("--timeout requires screensaver mode");
-    }
-    if flatpak && mode == Some("disable-autostart") {
-        options.insert("quit", true);
-        return Ok(Some(Autostart::Disable));
-    }
-    Ok(None)
+    Ok(app.run_with_args(&[env!("CARGO_PKG_NAME")]))
 }
 
 fn activate(app: &adw::Application) {
@@ -242,71 +171,6 @@ fn fill_noise(data: &mut [u8], state: &mut u64) {
             *pixel = [gray; 4];
         }
     }
-}
-
-#[test]
-fn native_background_is_opt_in_and_uses_milliseconds() {
-    let options = glib::VariantDict::new(None);
-    assert_eq!(prepare_options(&options, false).unwrap(), None);
-    assert!(!options.contains("idle-ms"));
-
-    options.insert("background", true);
-    assert_eq!(prepare_options(&options, false).unwrap(), None);
-    assert_eq!(options.lookup::<u64>("idle-ms").unwrap(), Some(300_000));
-
-    options.insert("timeout", "60");
-    prepare_options(&options, false).unwrap();
-    assert_eq!(options.lookup::<u64>("idle-ms").unwrap(), Some(60_000));
-}
-
-#[test]
-fn flatpak_launch_and_login_use_the_same_idle_delay() {
-    let options = glib::VariantDict::default();
-    assert_eq!(
-        prepare_options(&options, true).unwrap(),
-        Some(Autostart::Enable(60))
-    );
-    assert_eq!(options.lookup::<u64>("idle-ms").unwrap(), Some(60_000));
-    options.insert("timeout", "90");
-    assert_eq!(
-        prepare_options(&options, true).unwrap(),
-        Some(Autostart::Enable(90))
-    );
-    options.insert("background", true);
-    assert_eq!(prepare_options(&options, true).unwrap(), None);
-    assert_eq!(options.lookup::<u64>("idle-ms").unwrap(), Some(90_000));
-}
-
-#[test]
-fn flatpak_actions_do_not_enable_the_listener() {
-    for action in ["preview", "quit", "disable-autostart"] {
-        let options = glib::VariantDict::default();
-        options.insert(action, true);
-        let request = prepare_options(&options, true).unwrap();
-        assert_eq!(
-            request,
-            (action == "disable-autostart").then_some(Autostart::Disable)
-        );
-        assert_eq!(options.contains("quit"), action != "preview");
-        assert!(!options.contains("idle-ms"));
-    }
-}
-
-#[test]
-fn invalid_options_do_not_start_or_stop_the_listener() {
-    let options = glib::VariantDict::new(None);
-    options.insert("timeout", "60");
-    assert!(prepare_options(&options, false).is_err());
-
-    options.insert("background", true);
-    for invalid in ["0", "-1", "", "1.5", "4294967296"] {
-        options.insert("timeout", invalid);
-        assert!(prepare_options(&options, false).is_err());
-    }
-    options.insert("timeout", "60");
-    options.insert("quit", true);
-    assert!(prepare_options(&options, false).is_err());
-    assert!(prepare_options(&options, true).is_err());
 }
 
 #[test]
