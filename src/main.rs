@@ -4,7 +4,7 @@ mod screensaver;
 
 use std::{cell::OnceCell, error::Error, ops::ControlFlow};
 
-use adw::{gio, glib, gtk, gtk::cairo, prelude::*};
+use adw::{gdk, gio, glib, gtk, gtk::cairo, prelude::*};
 use cli::Launch;
 
 const APP_ID: &str = "page.codeberg._0ffgreed.entropiks";
@@ -87,10 +87,11 @@ fn show_window(app: &adw::Application) -> adw::ApplicationWindow {
         .build();
 
     // Follow fullscreen changes from both F11 and the compositor.
+    let hidden_cursor = transparent_cursor();
     let sync_fullscreen = move |window: &adw::ApplicationWindow| {
         let fullscreen = window.is_fullscreen();
         view.set_reveal_top_bars(!fullscreen);
-        window.set_cursor_from_name(fullscreen.then_some("none"));
+        window.set_cursor(fullscreen.then_some(&hidden_cursor));
     };
     sync_fullscreen(&window);
     window.connect_fullscreened_notify(sync_fullscreen);
@@ -106,6 +107,14 @@ fn show_window(app: &adw::Application) -> adw::ApplicationWindow {
     app.set_accels_for_action("window.close", &["Escape"]);
     window.present();
     window
+}
+
+fn transparent_cursor() -> gdk::Cursor {
+    // GTK's named "none" cursor can leave the pointer visible in Flatpak.
+    // Supply a transparent pixel instead of an empty cursor surface.
+    let pixel = glib::Bytes::from_static(&[0; 4]);
+    let texture = gdk::MemoryTexture::new(1, 1, gdk::MemoryFormat::R8g8b8a8, &pixel, 4);
+    gdk::Cursor::from_texture(&texture, 0, 0, None)
 }
 
 fn noise_canvas() -> gtk::DrawingArea {
