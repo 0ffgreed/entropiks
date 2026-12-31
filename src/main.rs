@@ -24,7 +24,10 @@ fn run() -> Result<glib::ExitCode, Box<dyn Error>> {
         glib::MainContext::default().block_on(change.apply())?;
     }
 
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    let app = adw::Application::builder()
+        .application_id(APP_ID)
+        .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
+        .build();
     let background = OnceCell::new();
     let listen = gio::ActionEntry::builder("background")
         .parameter_type(Some(glib::VariantTy::UINT32))
@@ -43,23 +46,31 @@ fn run() -> Result<glib::ExitCode, Box<dyn Error>> {
     app.add_action_entries([listen, quit]);
     app.connect_activate(activate);
 
-    let action = match launch {
-        Launch::Preview => None,
-        Launch::Background(seconds) => Some(("background", Some(seconds.to_variant()))),
-        Launch::Quit => Some(("quit", None)),
-    };
-    if let Some((name, parameter)) = action {
-        app.register(gio::Cancellable::NONE)?;
-        if matches!(launch, Launch::Background(_)) && app.dbus_connection().is_none() {
-            return Err("Background mode requires a session D-Bus connection".into());
+    // Forward only the validated launch request. GApplication waits for the
+    // primary instance to handle it before Flatpak tears down the D-Bus proxy.
+    app.connect_handle_local_options(move |_, options| {
+        match launch {
+            Launch::Preview => {}
+            Launch::Background(seconds) => options.insert("background", seconds),
+            Launch::Quit => options.insert("quit", true),
         }
-        // GTK gets no CLI options. Dispatch the action instead of opening a
-        // preview, but let GApplication flush and unregister remote instances.
-        app.connect_handle_local_options(move |app, _| {
-            app.activate_action(name, parameter.as_ref());
-            ControlFlow::Break(glib::ExitCode::SUCCESS)
-        });
-    }
+        ControlFlow::Continue(())
+    });
+    app.connect_command_line(|app, command| {
+        let options = command.options_dict();
+        if let Some(seconds) = options.lookup_value("background", Some(glib::VariantTy::UINT32)) {
+            if app.dbus_connection().is_none() {
+                eprintln!("Background mode requires a session D-Bus connection");
+                return glib::ExitCode::FAILURE;
+            }
+            app.activate_action("background", Some(&seconds));
+        } else if options.contains("quit") {
+            app.activate_action("quit", None);
+        } else {
+            app.activate();
+        }
+        glib::ExitCode::SUCCESS
+    });
     Ok(app.run_with_args(&[env!("CARGO_PKG_NAME")]))
 }
 
@@ -68,10 +79,10 @@ fn activate(app: &adw::Application) {
         window.present();
         return;
     }
-    show_window(app);
+    build_window(app).present();
 }
 
-fn show_window(app: &adw::Application) -> adw::ApplicationWindow {
+fn build_window(app: &adw::Application) -> adw::ApplicationWindow {
     let view = adw::ToolbarView::new();
     view.set_extend_content_to_top_edge(true);
     view.add_top_bar(&adw::HeaderBar::new());
@@ -83,7 +94,6 @@ fn show_window(app: &adw::Application) -> adw::ApplicationWindow {
         .default_width(800)
         .default_height(500)
         .content(&view)
-        .fullscreened(true)
         .build();
 
     // Follow fullscreen changes from both F11 and the compositor.
@@ -105,7 +115,6 @@ fn show_window(app: &adw::Application) -> adw::ApplicationWindow {
     window.add_action_entries([toggle]);
     app.set_accels_for_action("win.toggle-fullscreen", &["F11"]);
     app.set_accels_for_action("window.close", &["Escape"]);
-    window.present();
     window
 }
 

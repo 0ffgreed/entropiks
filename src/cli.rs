@@ -6,7 +6,7 @@ use crate::{APP_ID, autostart::Autostart};
 
 #[derive(Args)]
 struct Session {
-    /// Show the screensaver when the GNOME session is idle
+    /// Listen for inactivity this session only (default: 300 seconds)
     #[arg(long)]
     background: bool,
 
@@ -15,7 +15,7 @@ struct Session {
     quit: bool,
 }
 
-/// Open a fullscreen preview of the Entropiks screensaver.
+/// Open a windowed preview of the Entropiks screensaver.
 #[derive(Parser)]
 #[command(version)]
 struct Native {
@@ -23,32 +23,26 @@ struct Native {
     session: Session,
 
     /// Idle delay for --background in seconds
-    #[arg(
-        long,
-        value_name = "SECONDS",
-        requires = "background",
-        default_value = "300"
-    )]
-    timeout: NonZeroU32,
+    #[arg(long, value_name = "SECONDS", requires = "background")]
+    timeout: Option<NonZeroU32>,
 }
 
-/// Start the Entropiks screensaver now and at login.
+/// Open a windowed preview of the Entropiks screensaver.
 #[derive(Parser)]
 #[command(version)]
 struct Flatpak {
     #[command(flatten)]
     session: Session,
 
-    /// Idle delay in seconds (300 with --background)
-    #[arg(
-        long,
-        value_name = "SECONDS",
-        default_value = "60",
-        default_value_if("background", "true", "300")
-    )]
-    timeout: NonZeroU32,
+    /// Start listening in the background now and at login (default: 60 seconds)
+    #[arg(long, conflicts_with = "background")]
+    enable_autostart: bool,
 
-    /// Show the fullscreen window without changing login startup
+    /// Idle delay in seconds; implies --enable-autostart unless used with --background
+    #[arg(long, value_name = "SECONDS")]
+    timeout: Option<NonZeroU32>,
+
+    /// Open the windowed preview (default)
     #[arg(long, exclusive = true)]
     preview: bool,
 
@@ -75,11 +69,16 @@ fn parse_from(
 ) -> Result<(Launch, Option<Autostart>), clap::Error> {
     let (session, timeout) = if flatpak {
         let args = Flatpak::try_parse_from(args)?;
-        if args.preview {
-            return Ok((Launch::Preview, None));
-        }
         if args.disable_autostart {
             return Ok((Launch::Quit, Some(Autostart::Disable)));
+        }
+        // Keep supporting --timeout alone as a request to configure login startup.
+        if !args.session.background && (args.enable_autostart || args.timeout.is_some()) {
+            let seconds = args.timeout.map_or(60, NonZeroU32::get);
+            return Ok((
+                Launch::Background(seconds),
+                Some(Autostart::Enable(seconds)),
+            ));
         }
         (args.session, args.timeout)
     } else {
@@ -87,16 +86,11 @@ fn parse_from(
         (args.session, args.timeout)
     };
 
-    let seconds = timeout.get();
     Ok(if session.quit {
         (Launch::Quit, None)
     } else if session.background {
+        let seconds = timeout.map_or(300, NonZeroU32::get);
         (Launch::Background(seconds), None)
-    } else if flatpak {
-        (
-            Launch::Background(seconds),
-            Some(Autostart::Enable(seconds)),
-        )
     } else {
         (Launch::Preview, None)
     })
@@ -108,13 +102,20 @@ mod tests {
     use clap::error::ErrorKind;
 
     #[test]
-    fn native_launch_previews_and_flatpak_launch_enables_login() {
-        assert_eq!(
-            parse_from(["entropiks"], false).unwrap(),
-            (Launch::Preview, None)
-        );
+    fn no_arguments_preview_without_changing_login_startup() {
+        for flatpak in [false, true] {
+            assert_eq!(
+                parse_from(["entropiks"], flatpak).unwrap(),
+                (Launch::Preview, None)
+            );
+        }
+    }
+
+    #[test]
+    fn flatpak_autostart_starts_the_listener_now_and_at_login() {
         for (args, seconds) in [
-            (&["entropiks"][..], 60),
+            (&["entropiks", "--enable-autostart"][..], 60),
+            (&["entropiks", "--enable-autostart", "--timeout", "90"], 90),
             (&["entropiks", "--timeout", "90"], 90),
         ] {
             assert_eq!(
@@ -146,15 +147,16 @@ mod tests {
     }
 
     #[test]
-    fn desktop_actions_are_flatpak_only() {
-        for (flag, launch) in [
-            ("--preview", (Launch::Preview, None)),
-            (
-                "--disable-autostart",
-                (Launch::Quit, Some(Autostart::Disable)),
-            ),
-        ] {
-            assert_eq!(parse_from(["entropiks", flag], true).unwrap(), launch);
+    fn preview_and_autostart_flags_are_flatpak_only() {
+        assert_eq!(
+            parse_from(["entropiks", "--preview"], true).unwrap(),
+            (Launch::Preview, None)
+        );
+        assert_eq!(
+            parse_from(["entropiks", "--disable-autostart"], true).unwrap(),
+            (Launch::Quit, Some(Autostart::Disable))
+        );
+        for flag in ["--preview", "--enable-autostart", "--disable-autostart"] {
             assert_eq!(
                 parse_from(["entropiks", flag], false).unwrap_err().kind(),
                 ErrorKind::UnknownArgument
@@ -181,7 +183,13 @@ mod tests {
     #[test]
     fn launch_modes_are_exclusive() {
         for flag in ["--quit", "--preview", "--disable-autostart"] {
-            for other in ["--background", "--timeout=60", "--quit", "--preview"] {
+            for other in [
+                "--background",
+                "--timeout=60",
+                "--quit",
+                "--preview",
+                "--enable-autostart",
+            ] {
                 assert_eq!(
                     parse_from(["entropiks", flag, other], true)
                         .unwrap_err()
@@ -190,5 +198,11 @@ mod tests {
                 );
             }
         }
+        assert_eq!(
+            parse_from(["entropiks", "--enable-autostart", "--background"], true)
+                .unwrap_err()
+                .kind(),
+            ErrorKind::ArgumentConflict
+        );
     }
 }

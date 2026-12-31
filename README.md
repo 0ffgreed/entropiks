@@ -28,25 +28,33 @@ flatpak install --user target/entropiks.flatpak
 flatpak run io.github._0ffgreed.entropiks
 ```
 
-**Launch Entropiks once after installing it.** Allow background activity if
-GNOME asks. The app starts without a window and asks the desktop's Background
-portal to start it again at login. No separate service or manual autostart
-entry is needed. Flatpak installation itself cannot run the app.
+Launching Entropiks opens a windowed preview. Press `F11` to toggle fullscreen
+and `Esc` to close the preview. Opening or closing the preview leaves the
+background listener and login settings unchanged. `--preview` does the same
+thing as launching without arguments.
 
-The screensaver opens after **60 seconds** of inactivity and closes on input.
-Right-click the app icon for **Preview Screensaver** or **Stop and Disable at
-Login**. Launch the app normally to enable it again.
+To enable the screensaver, right-click the app icon and choose **Start Now and
+at Login**, or run:
+
+```sh
+flatpak run io.github._0ffgreed.entropiks --enable-autostart
+```
+
+Allow background activity if GNOME asks. Entropiks starts listening without
+opening a preview, both now and at login. The screensaver opens fullscreen
+after **60 seconds** of inactivity and closes on input.
 
 To use a different delay now and at login, quit the current listener first:
 
 ```sh
 flatpak run io.github._0ffgreed.entropiks --quit
-flatpak run io.github._0ffgreed.entropiks --timeout 90
+flatpak run io.github._0ffgreed.entropiks --enable-autostart --timeout 90
 ```
 
-`--quit` stops just the current session. `--disable-autostart` also removes
-login startup. `--preview` opens the fullscreen window immediately without
-changing login startup.
+The Flatpak also accepts `--timeout 90` alone to set the delay and enable
+login startup. `--quit` stops just the current session. To stop the listener
+and remove login startup, choose **Stop and Disable at Login** or run with
+`--disable-autostart`.
 
 After changing `Cargo.lock`, regenerate the offline build sources with
 [flatpak-cargo-generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo):
@@ -82,7 +90,7 @@ flatpak run io.github._0ffgreed.entropiks --background --timeout 10
 
 Leave the keyboard and pointer alone for ten seconds. Entropiks opens fullscreen
 and closes on the next input. It stays running without a window between idle
-periods. Use `--preview` for a manually controlled window.
+periods.
 
 Explicit `--background` mode defaults to 300 seconds. Choose a delay shorter than
 GNOME's **Blank Screen** timeout. Entropiks leaves blanking, locking and
@@ -171,7 +179,7 @@ require a graphical session.
 ### Run from source
 
 From the project root in a graphical session, run `cargo run`. GTK selects
-Wayland or X11 automatically. The preview should open fullscreen. Press `F11`
+Wayland or X11 automatically. The preview should open in a window. Press `F11`
 to toggle fullscreen and `Esc` to close the window.
 
 To test idle detection, use a GNOME session with Mutter and the session D-Bus.

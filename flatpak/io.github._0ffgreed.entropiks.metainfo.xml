@@ -7,17 +7,17 @@
   <developer id="io.github._0ffgreed">
     <name>offgreed</name>
   </developer>
-  <summary>Show animated noise in fullscreen</summary>
+  <summary>Use animated static as a GNOME screensaver</summary>
   <description>
     <p>
-      Launch Entropiks once to start a screensaver in the background and
-      request automatic startup at GNOME login. After a minute of inactivity,
-      moving black-and-white static fills your screen. Move the pointer or
-      press a key to dismiss it.
+      Open Entropiks to preview moving black-and-white static in a window.
+      Press F11 to toggle fullscreen or Esc to close the preview.
     </p>
     <p>
-      Right-click the app icon to preview the screensaver or disable automatic
-      startup. GNOME still handles screen locking and authentication.
+      Right-click the app icon and choose Start Now and at Login to run the
+      screensaver in the background. After a minute of inactivity, static
+      fills your screen. Move the pointer or press a key to dismiss it.
+      GNOME still handles screen locking and authentication.
     </p>
   </description>
   <launchable type="desktop-id">io.github._0ffgreed.entropiks.desktop</launchable>

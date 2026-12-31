@@ -1,17 +1,17 @@
 [Desktop Entry]
 Type=Application
 Name=Entropiks
-Comment=Start the idle screensaver now and at login
+Comment=Preview the animated noise screensaver
 Exec=entropiks
 StartupNotify=false
-Actions=Preview;Disable;
+Actions=Enable;Disable;
 Icon=io.github._0ffgreed.entropiks
 Categories=Utility;
 Keywords=Screensaver;Static;Noise;
 
-[Desktop Action Preview]
-Name=Preview Screensaver
-Exec=entropiks --preview
+[Desktop Action Enable]
+Name=Start Now and at Login
+Exec=entropiks --enable-autostart
 
 [Desktop Action Disable]
 Name=Stop and Disable at Login

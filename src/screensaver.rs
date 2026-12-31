@@ -120,7 +120,10 @@ impl Screensaver {
         // Input may have arrived between WatchFired and arming the activity watch.
         let idle_ms: u64 = call(bus, MUTTER, "GetIdletime", None).await?;
         if idle_ms >= timeout_ms && app.active_window().is_none() {
-            self.window.set(Some(&super::show_window(app)));
+            let window = super::build_window(app);
+            window.fullscreen();
+            window.present();
+            self.window.set(Some(&window));
         }
         Ok(())
     }
