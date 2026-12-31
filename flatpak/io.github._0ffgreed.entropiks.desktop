@@ -5,7 +5,7 @@ Comment=Start the idle screensaver now and at login
 Exec=entropiks
 StartupNotify=false
 Actions=Preview;Disable;
-Icon=page.codeberg._0ffgreed.entropiks
+Icon=io.github._0ffgreed.entropiks
 Categories=Utility;
 Keywords=Screensaver;Static;Noise;
 

@@ -8,7 +8,7 @@ use std::{cell::OnceCell, error::Error, ops::ControlFlow};
 use adw::{gdk, gio, glib, prelude::*};
 use cli::Launch;
 
-const APP_ID: &str = "page.codeberg._0ffgreed.entropiks";
+const APP_ID: &str = "io.github._0ffgreed.entropiks";
 
 fn main() -> glib::ExitCode {
     run().unwrap_or_else(|error| {

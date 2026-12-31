@@ -16,16 +16,16 @@ From the project root, run:
 ```sh
 flatpak-builder --force-clean --install-deps-from=flathub \
   --state-dir=target/flatpak-state --repo=target/flatpak-repo \
-  target/flatpak-build page.codeberg._0ffgreed.entropiks.yml
+  target/flatpak-build io.github._0ffgreed.entropiks.yml
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-  target/flatpak-repo target/entropiks.flatpak page.codeberg._0ffgreed.entropiks stable
+  target/flatpak-repo target/entropiks.flatpak io.github._0ffgreed.entropiks stable
 ```
 
 Install the bundle and launch Entropiks:
 
 ```sh
 flatpak install --user target/entropiks.flatpak
-flatpak run page.codeberg._0ffgreed.entropiks
+flatpak run io.github._0ffgreed.entropiks
 ```
 
 **Launch Entropiks once after installing it.** Allow background activity if
@@ -40,8 +40,8 @@ Login**. Launch the app normally to enable it again.
 To use a different delay now and at login, quit the current listener first:
 
 ```sh
-flatpak run page.codeberg._0ffgreed.entropiks --quit
-flatpak run page.codeberg._0ffgreed.entropiks --timeout 90
+flatpak run io.github._0ffgreed.entropiks --quit
+flatpak run io.github._0ffgreed.entropiks --timeout 90
 ```
 
 `--quit` stops just the current session. `--disable-autostart` also removes
@@ -77,7 +77,7 @@ To test a ten-second timeout without changing login startup, first quit any
 running listener, then run:
 
 ```sh
-flatpak run page.codeberg._0ffgreed.entropiks --background --timeout 10
+flatpak run io.github._0ffgreed.entropiks --background --timeout 10
 ```
 
 Leave the keyboard and pointer alone for ten seconds. Entropiks opens fullscreen
@@ -103,7 +103,7 @@ Detection is best effort: a player that neither inhibits idle nor identifies a
 video by MIME type or filename may go undetected.
 
 Stop the test from another terminal with
-`flatpak run page.codeberg._0ffgreed.entropiks --quit`.
+`flatpak run io.github._0ffgreed.entropiks --quit`.
 Only one instance runs per session.
 
 ## Development
@@ -158,7 +158,7 @@ the same environment where you run Cargo.
 ### Clone and check the project
 
 ```sh
-git clone https://codeberg.org/0ffgreed/entropiks.git
+git clone https://github.com/0ffgreed/entropiks.git
 cd entropiks
 cargo fmt --check
 cargo check

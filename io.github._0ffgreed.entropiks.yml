@@ -1,4 +1,4 @@
-app-id: page.codeberg._0ffgreed.entropiks
+app-id: io.github._0ffgreed.entropiks
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
