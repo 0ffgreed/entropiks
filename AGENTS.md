@@ -2,6 +2,7 @@
 
 Entropiks is a Rust 2024 desktop app built with GTK4 and libadwaita. The entry point is `src/main.rs`.
 
+- Use `io.github._0ffgreed.entropiks` as the sole application ID in code, packaging, documentation and tooling. Do not add aliases or migration paths for retired IDs.
 - Use the GTK, GDK, GIO, and GLib re-exports from `adw`.
 - Let GTK select the display backend.
 - After code changes, run `cargo fmt --check`, `cargo check`, and `cargo test`.
